@@ -22,11 +22,11 @@ trap 'exit 1' HUP INT TERM
 mkdir "$work/src"
 work=$(CDPATH= cd "$work" && pwd)
 cd "$work" # Keep tactic caches beside the temporary build products.
-for module in Literal CNF Assignment Restrict DPLL DPLLProof Examples; do
+for module in Literal CNF Assignment Restrict DPLL DPLLProof Examples Extract; do
     cp "$root/src/$module.v" "$work/src/"
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/src/$module.v"
 done
-check -silent -R "$work/src" CoqSat CoqSat.DPLLProof CoqSat.Examples
+check -silent -R "$work/src" CoqSat CoqSat.DPLLProof CoqSat.Examples CoqSat.Extract
 
 # Kernel checking permits axioms. Check the public proof dependencies as well.
 for theorem in eval_complement consistent_add_fresh complete_extends \
@@ -41,4 +41,4 @@ EOF
     cat "$work/report"
     grep -Fxq 'Closed under the global context' "$work/report" || exit 1
 done
-echo "Foundation checks passed."
+echo "Core checks passed."

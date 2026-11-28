@@ -2,3 +2,11 @@
 *.glob
 *.vo
 *.d
+*.vok
+*.vos
+*.cmx
+*.cmi
+*.o
+solver.ml
+solver.mli
+/coqsat
