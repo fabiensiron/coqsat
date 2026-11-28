@@ -20,16 +20,19 @@ trap 'exit 1' HUP INT TERM
 
 # Start from sources: .vo files from a different compiler cannot be reused.
 mkdir "$work/src"
-for module in Literal CNF Assignment; do
+work=$(CDPATH= cd "$work" && pwd)
+cd "$work" # Keep tactic caches beside the temporary build products.
+for module in Literal CNF Assignment Restrict; do
     cp "$root/src/$module.v" "$work/src/"
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/src/$module.v"
 done
-check -silent -R "$work/src" CoqSat CoqSat.Literal CoqSat.CNF CoqSat.Assignment
+check -silent -R "$work/src" CoqSat CoqSat.Literal CoqSat.CNF CoqSat.Assignment CoqSat.Restrict
 
 # Kernel checking permits axioms. Check the public proof dependencies as well.
-for theorem in eval_complement consistent_add_fresh complete_extends; do
+for theorem in eval_complement consistent_add_fresh complete_extends \
+               eval_restrict restrict_occurs restrict_variable_absent restrict_count_lt; do
     cat > "$work/Audit.v" <<EOF
-From CoqSat Require Import Literal Assignment.
+From CoqSat Require Import Literal Assignment Restrict.
 Print Assumptions $theorem.
 EOF
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"

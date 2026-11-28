@@ -8,3 +8,4 @@ src/SolverProof.v
 src/Literal.v
 src/CNF.v
 src/Assignment.v
+src/Restrict.v
