@@ -22,17 +22,18 @@ trap 'exit 1' HUP INT TERM
 mkdir "$work/src"
 work=$(CDPATH= cd "$work" && pwd)
 cd "$work" # Keep tactic caches beside the temporary build products.
-for module in Literal CNF Assignment Restrict; do
+for module in Literal CNF Assignment Restrict DPLL DPLLProof Examples; do
     cp "$root/src/$module.v" "$work/src/"
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/src/$module.v"
 done
-check -silent -R "$work/src" CoqSat CoqSat.Literal CoqSat.CNF CoqSat.Assignment CoqSat.Restrict
+check -silent -R "$work/src" CoqSat CoqSat.DPLLProof CoqSat.Examples
 
 # Kernel checking permits axioms. Check the public proof dependencies as well.
 for theorem in eval_complement consistent_add_fresh complete_extends \
-               eval_restrict restrict_occurs restrict_variable_absent restrict_count_lt; do
+               eval_restrict restrict_occurs restrict_variable_absent restrict_count_lt \
+               search_correct solve_sat_sound solve_model_correct solve_unsat_sound solve_complete; do
     cat > "$work/Audit.v" <<EOF
-From CoqSat Require Import Literal Assignment Restrict.
+From CoqSat Require Import Literal Assignment Restrict DPLLProof.
 Print Assumptions $theorem.
 EOF
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
