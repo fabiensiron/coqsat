@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+
+if command -v coqc >/dev/null 2>&1; then
+    compile() { coqc "$@"; }
+    check() { coqchk "$@"; }
+elif command -v rocq >/dev/null 2>&1; then
+    compile() { rocq compile "$@"; }
+    check() { rocq check "$@"; }
+else
+    echo "Activate your Coq 8.20.1 or Rocq 9 environment first." >&2
+    exit 1
+fi
+
+compile --version
+root=$(CDPATH= cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d "${TMPDIR:-/tmp}/coqsat.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+
+# Start from sources: .vo files from a different compiler cannot be reused.
+mkdir "$work/src"
+for module in Literal CNF Assignment; do
+    cp "$root/src/$module.v" "$work/src/"
+    compile -q -native-compiler no -R "$work/src" CoqSat "$work/src/$module.v"
+done
+check -silent -R "$work/src" CoqSat CoqSat.Literal CoqSat.CNF CoqSat.Assignment
+
+# Kernel checking permits axioms. Check the public proof dependencies as well.
+for theorem in eval_complement consistent_add_fresh complete_extends; do
+    cat > "$work/Audit.v" <<EOF
+From CoqSat Require Import Literal Assignment.
+Print Assumptions $theorem.
+EOF
+    compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
+    echo "$theorem:"
+    cat "$work/report"
+    grep -Fxq 'Closed under the global context' "$work/report" || exit 1
+done
+echo "Foundation checks passed."

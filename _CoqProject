@@ -1,6 +1,10 @@
 -R src CoqSat
 -arg -w
 -arg all
+-native-compiler no
 src/Formula.v
 src/Solver.v
 src/SolverProof.v
+src/Literal.v
+src/CNF.v
+src/Assignment.v

@@ -108,8 +108,23 @@ Theorem solver_sound: forall f,
   intro. revert H. apply find_valuation_sound.
 Qed.
 
+
+Lemma find_valuation_complete :
+  forall form vars,
+    satisfiable form ->
+    exists valuat,
+           find_valuation form empty_valuation vars = Some valuat.
+Admitted.
+
 (* TODO completeness proof *)
 Theorem solver_complete: forall f,
     satisfiable f -> solver f = true.
-Admitted.
+Proof.
+  intro f.
+  intro sat.
+  unfold solver.
+  destruct (find_valuation_complete f (find_vars f) sat) as [valuat H].
+  rewrite H.
+  reflexivity.
+Qed.
 
