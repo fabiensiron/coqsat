@@ -24,13 +24,14 @@ work=$(CDPATH= cd "$work" && pwd)
 cd "$work" # Keep tactic caches beside the temporary build products.
 for module in Literal CNF Assignment Restrict DPLL DPLLProof Examples Extract \
               CDCLTrail CDCLPropagate CDCLExamples CDCLLearn CDCLLearnExamples \
-              CDCLBackjump CDCLBackjumpExamples CDCLAnalyze CDCLAnalyzeExamples; do
+              CDCLBackjump CDCLBackjumpExamples CDCLAnalyze CDCLAnalyzeExamples \
+              CDCLPlan CDCLPlanExamples; do
     cp "$root/src/$module.v" "$work/src/"
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/src/$module.v"
 done
 check -silent -R "$work/src" CoqSat CoqSat.DPLLProof CoqSat.Examples CoqSat.Extract \
   CoqSat.CDCLPropagate CoqSat.CDCLExamples CoqSat.CDCLLearnExamples \
-  CoqSat.CDCLBackjumpExamples CoqSat.CDCLAnalyzeExamples
+  CoqSat.CDCLBackjumpExamples CoqSat.CDCLAnalyzeExamples CoqSat.CDCLPlanExamples
 
 # Kernel checking permits axioms. Check the public proof dependencies as well.
 for theorem in eval_complement consistent_add_fresh complete_extends \
@@ -86,6 +87,18 @@ for theorem in analyze_entailed resolve_remains_falsified \
                add_analyzed_clause; do
     cat > "$work/Audit.v" <<EOF
 From CoqSat Require Import CDCLAnalyze.
+Print Assumptions $theorem.
+EOF
+    compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
+    echo "$theorem:"
+    cat "$work/report"
+    grep -Fxq 'Closed under the global context' "$work/report" || exit 1
+done
+for theorem in normalize_eval normalize_entailed normalize_falsified \
+               find_asserting_sound plan_clause_facts plan_root_unsat \
+               plan_assert_sound plan_unresolved_sound; do
+    cat > "$work/Audit.v" <<EOF
+From CoqSat Require Import CDCLPlan.
 Print Assumptions $theorem.
 EOF
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
