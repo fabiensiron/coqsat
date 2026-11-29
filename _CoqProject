@@ -20,3 +20,5 @@ src/CDCLLearn.v
 src/CDCLLearnExamples.v
 src/CDCLBackjump.v
 src/CDCLBackjumpExamples.v
+src/CDCLAnalyze.v
+src/CDCLAnalyzeExamples.v
