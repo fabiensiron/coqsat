@@ -13,3 +13,6 @@ src/DPLL.v
 src/DPLLProof.v
 src/Examples.v
 src/Extract.v
+src/CDCLTrail.v
+src/CDCLPropagate.v
+src/CDCLExamples.v
