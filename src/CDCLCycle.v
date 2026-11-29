@@ -47,10 +47,11 @@ Proof.
     now split.
 Qed.
 
-Theorem cycle_sat_sound original db t model :
+Theorem cycle_sat_extends original db t model :
   invariant original db t ->
   cycle original db t = SatAnswer model ->
-  consistent model /\ eval_cnf (complete model) original = true.
+  consistent model /\
+  forall rho, extends rho model -> eval_cnf rho original = true.
 Proof.
   intros [_ Htrail].
   unfold cycle.
@@ -59,7 +60,17 @@ Proof.
   destruct (select original t) as [found | l |] eqn:Hselect;
     try discriminate.
   intro H. inversion H; subst found.
-  exact (select_sat_sound original db t model Htrail Hselect).
+  exact (select_sat_extends original db t model Htrail Hselect).
+Qed.
+
+Corollary cycle_sat_sound original db t model :
+  invariant original db t ->
+  cycle original db t = SatAnswer model ->
+  consistent model /\ eval_cnf (complete model) original = true.
+Proof.
+  intros Hstate Hsat.
+  destruct (cycle_sat_extends original db t model Hstate Hsat) as [Hcons Hmodel].
+  split; [exact Hcons |]. apply Hmodel. now apply complete_extends.
 Qed.
 
 Corollary cycle_sat_satisfiable original db t model :

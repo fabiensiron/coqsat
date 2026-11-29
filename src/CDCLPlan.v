@@ -49,30 +49,33 @@ Proof.
   exact ((proj1 (normalize_in c l)) Hin).
 Qed.
 
-(* Try target levels strictly below the current one, highest first.
-   A failed check is not UNSAT: the analysis may not have produced an
-   asserting clause (or the scanner may not recognize one). *)
-Fixpoint find_asserting (t : trail) (c : clause) (fuel : nat)
+(* Choose the lowest asserting level below [bound]. In particular, an
+   unrelated decision between the two involved levels need not be kept. *)
+Fixpoint find_asserting (t : trail) (c : clause) (bound : nat)
   : option (nat * literal) :=
-  match fuel with
+  match bound with
   | 0 => None
   | S target =>
-      match inspect (backjump target t) c with
-      | Unit l => Some (target, l)
-      | _ => find_asserting t c target
+      match find_asserting t c target with
+      | Some jump => Some jump
+      | None =>
+          match inspect (backjump target t) c with
+          | Unit l => Some (target, l)
+          | _ => None
+          end
       end
   end.
 
-Lemma find_asserting_sound t c fuel target l :
-  find_asserting t c fuel = Some (target, l) ->
-  target < fuel /\ inspect (backjump target t) c = Unit l.
+Lemma find_asserting_sound t c bound target l :
+  find_asserting t c bound = Some (target, l) ->
+  target < bound /\ inspect (backjump target t) c = Unit l.
 Proof.
-  induction fuel as [| n IH]; simpl; [discriminate |].
-  destruct (inspect (backjump n t) c) eqn:Hinspect.
-  - intros H. apply IH in H as [Hlt Hunit]. split; [lia | exact Hunit].
-  - intros H. apply IH in H as [Hlt Hunit]. split; [lia | exact Hunit].
-  - intros H. inversion H; subst. split; [lia | exact Hinspect].
-  - intros H. apply IH in H as [Hlt Hunit]. split; [lia | exact Hunit].
+  induction bound as [| n IH]; simpl; [discriminate |].
+  destruct (find_asserting t c n) as [[k u] |] eqn:Hlower.
+  - intros H. injection H as <- <-.
+    destruct (IH eq_refl) as [Hlt Hunit]. split; [lia | exact Hunit].
+  - destruct (inspect (backjump n t) c) eqn:Hinspect; try discriminate.
+    intros H. injection H as <- <-. split; [lia | exact Hinspect].
 Qed.
 
 Inductive plan_result :=
@@ -81,20 +84,26 @@ Inductive plan_result :=
 | Assert (learned : clause) (target : nat) (l : literal)
 | Unresolved (learned : clause).
 
-Definition plan (t : trail) (db : cnf) : plan_result :=
-  match analyze_scan t db with
-  | None => NoConflict
-  | Some raw =>
-      let learned := normalize raw in
-      match learned with
-      | [] => RootUnsat
-      | _ =>
-          match find_asserting t learned (level t) with
-          | Some (target, l) => Assert learned target l
-          | None => Unresolved learned
-          end
+Definition plan_conflict (t : trail) (c : clause) : plan_result :=
+  let learned := normalize (analyze t c) in
+  match learned with
+  | [] => RootUnsat
+  | _ =>
+      match find_asserting t learned (level t) with
+      | Some (target, l) => Assert learned target l
+      | None => Unresolved learned
       end
   end.
+
+Definition plan (t : trail) (db : cnf) : plan_result :=
+  match scan t db with
+  | FoundConflict c => plan_conflict t c
+  | NoEvent | FoundUnit _ _ => NoConflict
+  end.
+
+Lemma plan_on_conflict t db c :
+  scan t db = FoundConflict c -> plan t db = plan_conflict t c.
+Proof. intro H. unfold plan. now rewrite H. Qed.
 
 (* Package the two semantic facts shared by the Assert and Unresolved
    outcomes. RootUnsat is handled separately below. *)
@@ -117,14 +126,15 @@ Theorem plan_root_unsat original db t :
   ~ satisfiable original.
 Proof.
   intros Hdb Htrail.
-  unfold plan. destruct (analyze_scan t db) as [raw |] eqn:Hscan;
-    [| discriminate].
-  destruct (normalize raw) as [| k rest] eqn:Hnorm;
+  unfold plan, plan_conflict. destruct (scan t db) as [| c | c l] eqn:Hscan;
+    try discriminate.
+  destruct (normalize (analyze t c)) as [| k rest] eqn:Hnorm;
     [| destruct (find_asserting t (k :: rest) (level t)) as [[n u] |];
        discriminate].
   intro Hresult. intros [rho Hmodel].
-  destruct (plan_clause_facts original db t raw Hdb Htrail Hscan)
+  destruct (plan_clause_facts original db t (analyze t c) Hdb Htrail)
     as [Hentailed _].
+  { unfold analyze_scan. now rewrite Hscan. }
   specialize (Hentailed rho Hmodel). now rewrite Hnorm in Hentailed.
 Qed.
 
@@ -140,14 +150,15 @@ Theorem plan_assert_sound original db t c target l :
      eval_cnf rho original = true -> eval_literal rho l = true).
 Proof.
   intros Hdb Htrail.
-  unfold plan. destruct (analyze_scan t db) as [raw |] eqn:Hscan;
-    [| discriminate].
-  destruct (normalize raw) as [| k rest] eqn:Hnorm; [discriminate |].
+  unfold plan, plan_conflict. destruct (scan t db) as [| conflict | reason u] eqn:Hscan;
+    try discriminate.
+  destruct (normalize (analyze t conflict)) as [| k rest] eqn:Hnorm; [discriminate |].
   destruct (find_asserting t (k :: rest) (level t)) as [[n u] |] eqn:Hfind;
     [| discriminate].
   intro Hresult. inversion Hresult; subst c target l.
-  destruct (plan_clause_facts original db t raw Hdb Htrail Hscan)
+  destruct (plan_clause_facts original db t (analyze t conflict) Hdb Htrail)
     as [Hentailed Hfalse].
+  { unfold analyze_scan. now rewrite Hscan. }
   rewrite Hnorm in Hentailed, Hfalse.
   apply find_asserting_sound in Hfind as [Hsmaller Hunit].
   split; [exact Hsmaller |].
@@ -166,13 +177,14 @@ Theorem plan_unresolved_sound original db t c :
   entailed original c /\ falsified t c.
 Proof.
   intros Hdb Htrail.
-  unfold plan. destruct (analyze_scan t db) as [raw |] eqn:Hscan;
-    [| discriminate].
-  destruct (normalize raw) as [| k rest] eqn:Hnorm; [discriminate |].
+  unfold plan, plan_conflict. destruct (scan t db) as [| conflict | reason u] eqn:Hscan;
+    try discriminate.
+  destruct (normalize (analyze t conflict)) as [| k rest] eqn:Hnorm; [discriminate |].
   destruct (find_asserting t (k :: rest) (level t)) as [[n u] |];
     [discriminate |].
   intro Hresult. inversion Hresult; subst c.
-  destruct (plan_clause_facts original db t raw Hdb Htrail Hscan)
+  destruct (plan_clause_facts original db t (analyze t conflict) Hdb Htrail)
     as [Hentailed Hfalse].
+  { unfold analyze_scan. now rewrite Hscan. }
   now rewrite Hnorm in Hentailed, Hfalse.
 Qed.

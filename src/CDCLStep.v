@@ -16,8 +16,8 @@ Definition advance (db : cnf) (t : trail) : step_result :=
   match scan t db with
   | NoEvent => AwaitDecision
   | FoundUnit c l => Progress db (imply t c l)
-  | FoundConflict _ =>
-      match plan t db with
+  | FoundConflict conflict =>
+      match plan_conflict t conflict with
       | RootUnsat => ProvedUnsat
       | Assert c target l =>
           Progress (c :: db) (imply (backjump target t) c l)
@@ -38,7 +38,8 @@ Proof.
   unfold advance.
   destruct (scan t db) as [| conflict | reason l] eqn:Hscan;
     try discriminate.
-  - destruct (plan t db) as [| | c target lit | c] eqn:Hplan;
+  - rewrite <- (plan_on_conflict t db conflict Hscan).
+    destruct (plan t db) as [| | c target lit | c] eqn:Hplan;
       try discriminate.
     intro Hresult. inversion Hresult; subst db' t'.
     pose proof (plan_assert_sound original db t c target lit
@@ -57,6 +58,7 @@ Proof.
   unfold advance.
   destruct (scan t db) as [| conflict | reason l] eqn:Hscan;
     try discriminate.
+  rewrite <- (plan_on_conflict t db conflict Hscan).
   destruct (plan t db) as [| | c target lit | c] eqn:Hplan;
     try discriminate.
   intros _. exact (plan_root_unsat original db t Hdb Htrail Hplan).
@@ -69,13 +71,13 @@ Proof.
   destruct (scan t db) as [| c | c l] eqn:Hscan;
     try discriminate.
   - intros _. reflexivity.
-  - destruct (plan t db); discriminate.
+  - destruct (plan_conflict t c); discriminate.
 Qed.
 
 Lemma conflict_has_plan db t c :
   scan t db = FoundConflict c -> plan t db <> NoConflict.
 Proof.
-  intro Hscan. unfold plan, analyze_scan.
+  intro Hscan. unfold plan, plan_conflict.
   rewrite Hscan. destruct (normalize (analyze t c)) as [| l rest];
     [discriminate |].
   destruct (find_asserting t (l :: rest) (level t)) as [[target k] |];
@@ -88,6 +90,7 @@ Proof.
   unfold advance.
   destruct (scan t db) as [| c | c l] eqn:Hscan;
     try discriminate.
+  rewrite <- (plan_on_conflict t db c Hscan).
   destruct (plan t db) eqn:Hplan; try discriminate.
   exfalso. exact (conflict_has_plan db t c Hscan Hplan).
 Qed.
@@ -101,6 +104,7 @@ Proof.
   unfold advance.
   destruct (scan t db) as [| conflict | reason l] eqn:Hscan;
     try discriminate.
+  rewrite <- (plan_on_conflict t db conflict Hscan).
   destruct (plan t db) as [| | learned target lit | learned] eqn:Hplan;
     try discriminate.
   intro Hresult. inversion Hresult; subst learned.

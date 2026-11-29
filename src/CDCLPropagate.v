@@ -9,7 +9,7 @@ Inductive clause_status :=
 | Open.
 
 Definition is_true (t : trail) (l : literal) : bool :=
-  if in_dec literal_eq_dec l (assigned t) then true else false.
+  existsb (fun e => if literal_eq_dec (chosen e) l then true else false) t.
 
 Definition is_false (t : trail) (l : literal) : bool :=
   is_true t (complement l).
@@ -26,7 +26,14 @@ Definition inspect (t : trail) (c : clause) : clause_status :=
        end.
 
 Lemma is_true_spec t l : is_true t l = true <-> In l (assigned t).
-Proof. unfold is_true. destruct (in_dec literal_eq_dec l (assigned t)); intuition discriminate. Qed.
+Proof.
+  unfold is_true, assigned. rewrite existsb_exists, in_map_iff.
+  split.
+  - intros [e [Hin Htest]].
+    destruct (literal_eq_dec (chosen e) l); [now exists e | discriminate].
+  - intros [e [Heq Hin]]. exists e. split; [exact Hin |].
+    destruct (literal_eq_dec (chosen e) l); [reflexivity | contradiction].
+Qed.
 
 Lemma is_false_spec t l :
   is_false t l = true <-> In (complement l) (assigned t).

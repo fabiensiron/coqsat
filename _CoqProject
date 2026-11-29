@@ -26,3 +26,12 @@ src/CDCLPlan.v
 src/CDCLPlanExamples.v
 src/CDCLStep.v
 src/CDCLStepExamples.v
+src/CDCLDecision.v
+src/CDCLCycle.v
+src/CDCLCycleExamples.v
+src/CDCLProgress.v
+src/CDCLBound.v
+src/CDCLSearchProof.v
+src/CDCL.v
+src/CDCLSolverExamples.v
+src/ExtractCDCL.v

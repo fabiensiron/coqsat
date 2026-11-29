@@ -26,14 +26,16 @@ for module in Literal CNF Assignment Restrict DPLL DPLLProof Examples Extract \
               CDCLTrail CDCLPropagate CDCLExamples CDCLLearn CDCLLearnExamples \
               CDCLBackjump CDCLBackjumpExamples CDCLAnalyze CDCLAnalyzeExamples \
               CDCLPlan CDCLPlanExamples CDCLStep CDCLStepExamples \
-              CDCLDecision CDCLCycle CDCLCycleExamples; do
+              CDCLDecision CDCLCycle CDCLCycleExamples CDCLProgress CDCLBound \
+              CDCLSearchProof CDCL CDCLSolverExamples ExtractCDCL; do
     cp "$root/src/$module.v" "$work/src/"
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/src/$module.v"
 done
 check -silent -R "$work/src" CoqSat CoqSat.DPLLProof CoqSat.Examples CoqSat.Extract \
   CoqSat.CDCLPropagate CoqSat.CDCLExamples CoqSat.CDCLLearnExamples \
   CoqSat.CDCLBackjumpExamples CoqSat.CDCLAnalyzeExamples CoqSat.CDCLPlanExamples \
-  CoqSat.CDCLStepExamples CoqSat.CDCLCycleExamples
+  CoqSat.CDCLStepExamples CoqSat.CDCLCycleExamples CoqSat.CDCLSolverExamples \
+  CoqSat.ExtractCDCL
 
 # Kernel checking permits axioms. Check the public proof dependencies as well.
 for theorem in eval_complement consistent_add_fresh complete_extends \
@@ -125,6 +127,20 @@ for theorem in free_variable_fresh pick_clause_sound pick_formula_sound \
                cycle_unsat_sound cycle_no_mismatch; do
     cat > "$work/Audit.v" <<EOF
 From CoqSat Require Import CDCLDecision CDCLCycle.
+Print Assumptions $theorem.
+EOF
+    compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
+    echo "$theorem:"
+    cat "$work/report"
+    grep -Fxq 'Closed under the global context' "$work/report" || exit 1
+done
+for theorem in analyze_decision_cut decision_cut_asserts conflict_plan_total \
+               conflict_learned_new measure_learn cycle_not_blocked_decision \
+               cycle_not_blocked_conflict cycle_decreases CDCL.solve_correct \
+               CDCL.solve_sat_sound CDCL.solve_model_correct \
+               CDCL.solve_unsat_sound CDCL.solve_complete; do
+    cat > "$work/Audit.v" <<EOF
+From CoqSat Require Import CDCLProgress CDCLBound CDCLSearchProof CDCL.
 Print Assumptions $theorem.
 EOF
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
