@@ -24,3 +24,5 @@ src/CDCLAnalyze.v
 src/CDCLAnalyzeExamples.v
 src/CDCLPlan.v
 src/CDCLPlanExamples.v
+src/CDCLStep.v
+src/CDCLStepExamples.v
