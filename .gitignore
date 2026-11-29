@@ -9,4 +9,7 @@
 *.o
 solver.ml
 solver.mli
+cdcl_solver.ml
+cdcl_solver.mli
 /coqsat
+/coqsat-cdcl
