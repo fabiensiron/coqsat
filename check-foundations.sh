@@ -25,14 +25,15 @@ cd "$work" # Keep tactic caches beside the temporary build products.
 for module in Literal CNF Assignment Restrict DPLL DPLLProof Examples Extract \
               CDCLTrail CDCLPropagate CDCLExamples CDCLLearn CDCLLearnExamples \
               CDCLBackjump CDCLBackjumpExamples CDCLAnalyze CDCLAnalyzeExamples \
-              CDCLPlan CDCLPlanExamples CDCLStep CDCLStepExamples; do
+              CDCLPlan CDCLPlanExamples CDCLStep CDCLStepExamples \
+              CDCLDecision CDCLCycle CDCLCycleExamples; do
     cp "$root/src/$module.v" "$work/src/"
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/src/$module.v"
 done
 check -silent -R "$work/src" CoqSat CoqSat.DPLLProof CoqSat.Examples CoqSat.Extract \
   CoqSat.CDCLPropagate CoqSat.CDCLExamples CoqSat.CDCLLearnExamples \
   CoqSat.CDCLBackjumpExamples CoqSat.CDCLAnalyzeExamples CoqSat.CDCLPlanExamples \
-  CoqSat.CDCLStepExamples
+  CoqSat.CDCLStepExamples CoqSat.CDCLCycleExamples
 
 # Kernel checking permits axioms. Check the public proof dependencies as well.
 for theorem in eval_complement consistent_add_fresh complete_extends \
@@ -111,6 +112,19 @@ for theorem in advance_progress advance_unsat_sound advance_await \
                conflict_has_plan advance_no_mismatch advance_unresolved_sound; do
     cat > "$work/Audit.v" <<EOF
 From CoqSat Require Import CDCLStep.
+Print Assumptions $theorem.
+EOF
+    compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
+    echo "$theorem:"
+    cat "$work/report"
+    grep -Fxq 'Closed under the global context' "$work/report" || exit 1
+done
+for theorem in free_variable_fresh pick_clause_sound pick_formula_sound \
+               select_sat_sound select_decision_sound \
+               cycle_moved cycle_sat_sound cycle_sat_satisfiable \
+               cycle_unsat_sound cycle_no_mismatch; do
+    cat > "$work/Audit.v" <<EOF
+From CoqSat Require Import CDCLDecision CDCLCycle.
 Print Assumptions $theorem.
 EOF
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
