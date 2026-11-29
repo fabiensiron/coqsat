@@ -16,3 +16,7 @@ src/Extract.v
 src/CDCLTrail.v
 src/CDCLPropagate.v
 src/CDCLExamples.v
+src/CDCLLearn.v
+src/CDCLLearnExamples.v
+src/CDCLBackjump.v
+src/CDCLBackjumpExamples.v

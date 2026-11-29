@@ -23,12 +23,14 @@ mkdir "$work/src"
 work=$(CDPATH= cd "$work" && pwd)
 cd "$work" # Keep tactic caches beside the temporary build products.
 for module in Literal CNF Assignment Restrict DPLL DPLLProof Examples Extract \
-              CDCLTrail CDCLPropagate CDCLExamples; do
+              CDCLTrail CDCLPropagate CDCLExamples CDCLLearn CDCLLearnExamples \
+              CDCLBackjump CDCLBackjumpExamples; do
     cp "$root/src/$module.v" "$work/src/"
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/src/$module.v"
 done
 check -silent -R "$work/src" CoqSat CoqSat.DPLLProof CoqSat.Examples CoqSat.Extract \
-  CoqSat.CDCLPropagate CoqSat.CDCLExamples
+  CoqSat.CDCLPropagate CoqSat.CDCLExamples CoqSat.CDCLLearnExamples \
+  CoqSat.CDCLBackjumpExamples
 
 # Kernel checking permits axioms. Check the public proof dependencies as well.
 for theorem in eval_complement consistent_add_fresh complete_extends \
@@ -48,6 +50,30 @@ for theorem in valid_trail_consistent reason_forces implied_in_every_model \
                scan_conflict scan_unit scan_unit_valid scan_conflict_no_model; do
     cat > "$work/Audit.v" <<EOF
 From CoqSat Require Import CDCLTrail CDCLPropagate.
+Print Assumptions $theorem.
+EOF
+    compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
+    echo "$theorem:"
+    cat "$work/report"
+    grep -Fxq 'Closed under the global context' "$work/report" || exit 1
+done
+for theorem in resolve_sound derivable_entailed derive_empty_unsat \
+               initial_database_sound add_entailed add_derived \
+               resolve_database_sound valid_trail_add \
+               learned_conflict_excludes_original learned_reason_forces_original; do
+    cat > "$work/Audit.v" <<EOF
+From CoqSat Require Import CDCLLearn.
+Print Assumptions $theorem.
+EOF
+    compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
+    echo "$theorem:"
+    cat "$work/report"
+    grep -Fxq 'Closed under the global context' "$work/report" || exit 1
+done
+for theorem in backjump_valid backjump_level backjump_strict backjump_stable \
+               backjump_assigned_incl backjump_extends assert_after_backjump; do
+    cat > "$work/Audit.v" <<EOF
+From CoqSat Require Import CDCLBackjump.
 Print Assumptions $theorem.
 EOF
     compile -q -native-compiler no -R "$work/src" CoqSat "$work/Audit.v" > "$work/report"
